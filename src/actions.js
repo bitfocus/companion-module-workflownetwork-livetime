@@ -1,228 +1,61 @@
-exports.getActions = function (system) {
+const MODES = [
+	{ id: 'up', label: 'Count Up' },
+	{ id: 'down', label: 'Count Down' },
+	{ id: 'time', label: 'Time of Day' },
+]
+const CHANGES = [
+	{ id: 'add', label: 'Add Time' },
+	{ id: 'subtract', label: 'Subtract Time' },
+]
+
+const seconds = { type: 'number', id: 'sec', label: 'Time (in sec)', default: 60, min: 0, max: 359999 }
+
+export function getActions(instance) {
+	const action = (name, run, options = []) => ({
+		name,
+		options,
+		callback: async (event) => instance.server && run(instance.server, event.options),
+	})
+
+	const timerActions = (timer, name) => ({
+		[`${timer}Set`]: action(`${name} - Set`, (server, { mode, sec }) => server.setTimer(timer, mode, sec), [
+			{ ...seconds, isVisibleExpression: `$(options:mode) != 'time'` },
+			{
+				type: 'dropdown',
+				id: 'mode',
+				label: 'Counter Mode',
+				default: 'down',
+				choices: MODES,
+				disableAutoExpression: true,
+			},
+		]),
+		[`${timer}Start`]: action(`${name} - Start`, (server) => server.startTimer(timer)),
+		[`${timer}Stop`]: action(`${name} - Stop`, (server) => server.stopTimer(timer)),
+		[`${timer}Reset`]: action(`${name} - Reset`, (server, { start }) => server.resetTimer(timer, start), [
+			{ type: 'checkbox', id: 'start', label: 'Auto-Start', default: false, disableAutoExpression: true },
+		]),
+		[`${timer}Update`]: action(`${name} - Update`, (server, { mode, sec }) => server.changeTimer(timer, mode, sec), [
+			seconds,
+			{
+				type: 'dropdown',
+				id: 'mode',
+				label: 'Update Type',
+				default: 'add',
+				choices: CHANGES,
+				disableAutoExpression: true,
+			},
+		]),
+	})
+
 	return {
-		// Main Timer
-		mainSet: {
-			label: 'Main Timer - Set',
-			options: [
-				{
-					type: 'textinput',
-					label: 'Time (in sec)',
-					id: 'sec',
-					regex: this.REGEX_NUMBER,
-					required: false,
-				},
-				{
-					type: 'dropdown',
-					label: 'Counter Mode',
-					id: 'mode',
-					default: 'down',
-					choices: this.CHOICES_mode,
-				},
-				/*
-				Not currently supported in API v1. Timers must always auto-start for now...
-				{
-					type: 'checkbox',
-					label: 'Auto-Start',
-					id: 'start',
-					default: true,
-				},
-				*/
-			],
-		},
-		mainStart: {
-			label: 'Main Timer - Start',
-		},
-		mainStop: {
-			label: 'Main Timer - Stop',
-		},
-		mainReset: {
-			label: 'Main Timer - Reset',
-			options: [
-				{
-					type: 'checkbox',
-					label: 'Auto-Start',
-					id: 'start',
-					default: false,
-				},
-			],
-		},
-		mainUpdate: {
-			label: 'Main Timer - Update',
-			options: [
-				{
-					type: 'textinput',
-					label: 'Time (in sec)',
-					id: 'sec',
-					regex: this.REGEX_NUMBER,
-					required: false,
-				},
-				{
-					type: 'dropdown',
-					label: 'Update Type',
-					id: 'mode',
-					default: 'add',
-					choices: this.CHOICES_addsubtract,
-				},
-			],
-		},
-
-		// Aux Timer
-		auxSet: {
-			label: 'Aux Timer - Set',
-			options: [
-				{
-					type: 'textinput',
-					label: 'Time (in sec)',
-					id: 'sec',
-					regex: this.REGEX_NUMBER,
-					required: false,
-				},
-				{
-					type: 'dropdown',
-					label: 'Counter Mode',
-					id: 'mode',
-					default: 'down',
-					choices: this.CHOICES_mode,
-				},
-				/*
-				Not currently supported in API v1. Timers must always auto-start for now...
-				{
-					type: 'checkbox',
-					label: 'Auto-Start',
-					id: 'start',
-					default: true,
-				},
-				*/
-			],
-		},
-		auxStart: {
-			label: 'Aux Timer - Start',
-		},
-		auxStop: {
-			label: 'Aux Timer - Stop',
-		},
-		auxReset: {
-			label: 'Aux Timer - Reset',
-			options: [
-				{
-					type: 'checkbox',
-					label: 'Auto-Start',
-					id: 'start',
-					default: false,
-				},
-			],
-		},
-		auxUpdate: {
-			label: 'Aux Timer - Update',
-			options: [
-				{
-					type: 'textinput',
-					label: 'Time (in sec)',
-					id: 'sec',
-					regex: this.REGEX_NUMBER,
-					required: false,
-				},
-				{
-					type: 'dropdown',
-					label: 'Update Type',
-					id: 'mode',
-					default: 'add',
-					choices: this.CHOICES_addsubtract,
-				},
-			],
-		},
-
-		// Overlay
-		overlayShow: {
-			label: 'Overlay - Show',
-		},
-		overlayHide: {
-			label: 'Overlay - Hide',
-		},
-
-		// Presets
-		presetRecall: {
-			label: 'Preset - Recall',
-			options: [
-				{
-					type: 'number',
-					label: 'Preset ID',
-					id: 'id',
-					min: 1,
-					required: true,
-				},
-			],
-		},
-		presetPrev: {
-			label: 'Preset - Previous',
-		},
-		presetNext: {
-			label: 'Preset - Next',
-		},
+		...timerActions('main', 'Main Timer'),
+		...timerActions('aux', 'Aux Timer'),
+		overlayShow: action('Overlay - Show', (server) => server.showOverlay(true)),
+		overlayHide: action('Overlay - Hide', (server) => server.showOverlay(false)),
+		presetRecall: action('Preset - Recall', (server, { id }) => server.recallPreset(id), [
+			{ type: 'number', id: 'id', label: 'Preset ID', default: 1, min: 1, max: 9999 },
+		]),
+		presetPrev: action('Preset - Previous', (server) => server.stepPreset('previous')),
+		presetNext: action('Preset - Next', (server) => server.stepPreset('next')),
 	}
-}
-exports.executeAction = function (action) {
-	let cmd = ''
-	switch (action.action) {
-		// Main Timer
-		case 'mainSet':
-			cmd = `timer/main/start?countmode=${action.options.mode}`
-			if (action.options.mode !== 'time') {
-				cmd += `&time=${action.options.sec}`
-			}
-			break
-		case 'mainStart':
-			cmd = 'timer/main/start'
-			break
-		case 'mainStop':
-			cmd = 'timer/main/stop'
-			break
-		case 'mainReset':
-			cmd = `timer/main/reset?start=${action.options.start}`
-			break
-		case 'mainUpdate':
-			cmd = `timer/main/${action.options.mode}?time=${action.options.sec}`
-			break
-
-		// Aux Timer
-		case 'auxSet':
-			cmd = `timer/aux/start?countmode=${action.options.mode}`
-			if (action.options.mode !== 'time') {
-				cmd += `&time=${action.options.sec}`
-			}
-			break
-		case 'auxStart':
-			cmd = 'timer/aux/start'
-			break
-		case 'auxStop':
-			cmd = 'timer/aux/stop'
-			break
-		case 'auxReset':
-			cmd = `timer/aux/reset?start=${action.options.start}`
-			break
-		case 'auxUpdate':
-			cmd = `timer/aux/${action.options.mode}?time=${action.options.sec}`
-			break
-
-		// Overlay
-		case 'overlayShow':
-			cmd = 'overlay/show'
-			break
-		case 'overlayHide':
-			cmd = 'overlay/hide'
-			break
-
-		// Presets
-		case 'presetRecall':
-			cmd = `presets/${action.options.id}/restore`
-			break
-		case 'presetPrev':
-			cmd = 'presets/previous'
-			break
-		case 'presetNext':
-			cmd = 'presets/next'
-			break
-	}
-	this.log('debug', `Sending Command: ${cmd}`)
-	this._sendRequest(cmd)
 }
